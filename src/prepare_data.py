@@ -1,5 +1,5 @@
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 
 DATA_URL = (
     "https://huggingface.co/datasets/roneneldan/TinyStories/"
