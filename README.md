@@ -6,6 +6,10 @@ A from-scratch PyTorch implementation of a modern Decoder-Only Transformer (Pre-
 - **Core Model:** Decoder-Only Pre-Norm Transformer, Causal Multi-Head Attention, SwiGLU FFN.
 - **Evaluation:** Train vs. Val Loss, Perplexity, and Controlled Ablation Study.
 
+# Data & Tokenization
+- **Streaming Dataset (`src/prepare_data.py`):** Streams the first 2 MB subset of TinyStories and cleanly truncates at the `<|endoftext|>` boundary, avoiding the need to download the full ~2 GB dataset.
+- **Custom `CharTokenizer` (`src/tokenizer.py`):** Built from scratch (~90 tokens) instead of using a pre-built BPE tokenizer like `tiktoken` (~50k tokens) to keep the embedding matrix proportional to the 2 MB corpus and prevent undertrained embeddings.
+
 ## Quick Setup
 ```bash
 uv sync
