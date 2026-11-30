@@ -5,7 +5,9 @@ DATA_URL = (
     "https://huggingface.co/datasets/roneneldan/TinyStories/"
     "resolve/main/TinyStoriesV2-GPT4-valid.txt"
 )
-OUTPUT_PATH = Path("data/tinystories_2mb.txt")
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+OUTPUT_PATH = PROJECT_ROOT / "data" / "tinystories_2mb.txt"
 TARGET_BYTES = 2 * 1024 * 1024  # 2 MB
 DELIMITER = "<|endoftext|>"
 
