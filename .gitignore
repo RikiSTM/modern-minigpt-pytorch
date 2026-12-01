@@ -4,3 +4,7 @@
 
 # src
 *.txt
+
+# python files
+*.pyc
+*.python-version
