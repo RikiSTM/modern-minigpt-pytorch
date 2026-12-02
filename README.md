@@ -11,6 +11,18 @@ A from-scratch PyTorch implementation of a modern Decoder-Only Transformer (Pre-
 - **Custom `CharTokenizer` (`src/tokenizer.py`):** Built from scratch (~90 tokens) instead of using a pre-built BPE tokenizer like `tiktoken` (~50k tokens) to keep the embedding matrix proportional to the 2 MB corpus and prevent undertrained embeddings.
 - **Autoregressive Dataset (`src/dataset.py`):** Splits token sequences sequentially (90/10 train/val) to prevent story leakage across splits, and uses a sliding-window PyTorch `Dataset` to yield 1-step shifted `(x, y)` pairs for next-token prediction.
 
+## Data Pipeline (`src/dataset.py`)
+
+Prepares raw token IDs into PyTorch `(B, T)` batches for causal language modeling:
+
+- **Sequential Split (`train_val_split`):** Splits token IDs into 90% train / 10% validation `torch.long` tensors without data leakage.
+- **Sliding Window (`TextDataset`):** Yields shifted `(x, y)` pairs of length `block_size`, where target `y` is offset by `+1` token. Raises a `ValueError` if input length is not greater than `block_size`.
+- **Batching (`create_dataloaders`):** Wraps datasets in PyTorch `DataLoader` (`shuffle=True` for training, `shuffle=False` for validation).
+
+#### Running Tests
+```bash
+PYTHONPATH=src pytest -v
+
 
 ## Quick Setup
 ```bash
