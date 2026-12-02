@@ -18,6 +18,11 @@ class TextDataset(Dataset):
     """PyTorch Dataset that yields shifted (x, y) token sequences."""
 
     def __init__(self, tokens: torch.Tensor, block_size: int) -> None:
+        # Ensure we have enough tokens to form at least one (x, y) pair
+        if len(tokens) <= block_size:
+            raise ValueError(
+                f"Token length ({len(tokens)}) must be greater than block_size ({block_size})."
+            )
         self.tokens = tokens
         self.block_size = block_size
 
