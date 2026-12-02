@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import torch
-from torch.utils.data import Dataset
+from torch.utils.data import DataLoader, Dataset
 
 
 def train_val_split(
@@ -28,3 +28,24 @@ class TextDataset(Dataset):
         x = self.tokens[idx : idx + self.block_size]
         y = self.tokens[idx + 1 : idx + self.block_size + 1]
         return x, y
+    
+    
+def create_dataloaders(
+    token_ids: list[int],
+    block_size: int,
+    batch_size: int,
+    train_ratio: float = 0.9,
+) -> tuple[DataLoader, DataLoader]:
+    """Build train and validation DataLoaders from raw token IDs."""
+    # Split raw token IDs into sequential train and validation tensors
+    train_tokens, val_tokens = train_val_split(token_ids, train_ratio=train_ratio)
+
+    # Wrap each split in a sliding-window Dataset
+    train_dataset = TextDataset(train_tokens, block_size=block_size)
+    val_dataset = TextDataset(val_tokens, block_size=block_size)
+
+    # Shuffle training windows every epoch; keep validation order deterministic
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
+
+    return train_loader, val_loader
