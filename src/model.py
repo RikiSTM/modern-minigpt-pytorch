@@ -113,3 +113,39 @@ class CausalSelfAttention(nn.Module):
         out = self.o_proj(out)
 
         return out
+    
+class FeedForward(nn.Module):
+    """Position-wise Feed-Forward Network (MLP) applied independently to each token."""
+
+    def __init__(self, d_model: int) -> None:
+        super().__init__()
+        # Standard GPT expansion factor (4x) to give the model higher capacity
+        # to process features gathered by the attention layer.
+        hidden_dim = 4 * d_model
+        self.net = nn.Sequential(
+            nn.Linear(d_model, hidden_dim, bias=False),
+            nn.GELU(),
+            nn.Linear(hidden_dim, d_model, bias=False),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Shape: (B, T, C) -> (B, T, 4*C) -> (B, T, C)
+        return self.net(x)
+    
+class TransformerBlock(nn.Module):
+    """Single Pre-Norm Decoder Block combining CausalSelfAttention and FeedForward."""
+
+    def __init__(self, d_model: int, n_heads: int, block_size: int) -> None:
+        super().__init__()
+        self.ln1 = nn.LayerNorm(d_model)
+        self.attn = CausalSelfAttention(
+            d_model=d_model, n_heads=n_heads, block_size=block_size
+        )
+        self.ln2 = nn.LayerNorm(d_model)
+        self.ffn = FeedForward(d_model=d_model)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Pre-Norm + Residual connection: shift token vectors without erasing original state
+        x = x + self.attn(self.ln1(x))
+        x = x + self.ffn(self.ln2(x))
+        return x
