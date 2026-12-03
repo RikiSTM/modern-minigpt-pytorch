@@ -10,7 +10,6 @@ class GPTEmbedding(nn.Module):
     def __init__(self, vocab_size: int, d_model: int, block_size: int) -> None:
         super().__init__()
         self.block_size = block_size
-
         # Lookup table mapping each token ID to a d_model-dimensional vector
         self.token_embedding = nn.Embedding(vocab_size, d_model)
         # Lookup table mapping each sequence position (0..block_size-1) to a vector
@@ -114,6 +113,7 @@ class CausalSelfAttention(nn.Module):
 
         return out
     
+    
 class FeedForward(nn.Module):
     """Position-wise Feed-Forward Network (MLP) applied independently to each token."""
 
@@ -132,6 +132,7 @@ class FeedForward(nn.Module):
         # Shape: (B, T, C) -> (B, T, 4*C) -> (B, T, C)
         return self.net(x)
     
+    
 class TransformerBlock(nn.Module):
     """Single Pre-Norm Decoder Block combining CausalSelfAttention and FeedForward."""
 
@@ -149,6 +150,8 @@ class TransformerBlock(nn.Module):
         x = x + self.attn(self.ln1(x))
         x = x + self.ffn(self.ln2(x))
         return x
+    
+    
 class MiniGPT(nn.Module):
     """Decoder-Only Transformer language model assembled from modular blocks."""
 
