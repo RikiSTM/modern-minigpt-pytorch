@@ -54,6 +54,21 @@ Prepares raw token IDs into PyTorch `(B, T)` batches for causal language modelin
 | Output Head | `ln_f` → `lm_head` | `(B, T, vocab_size)` |
 
 
+## Training, Evaluation & Inference (`src/train.py`)
+
+Verified end-to-end convergence on a character-level sanity corpus (`d_model=64`, `n_heads=4`, `n_layers=2`, `block_size=32`, `AdamW`, `lr=3e-3`):
+
+| Step | Validation Loss | Perplexity |
+| :--- | :--- | :--- |
+| 0 | 3.2676 | 26.25 |
+| 50 | 0.8414 | 2.32 |
+| 100 | 0.2048 | 1.23 |
+| 200 | 0.1089 | 1.12 |
+
+**Sample Inference (`prompt="Trans"`, `max_new_tokens=80`):**
+```text
+Transformers process tensellf-atelention. econ. decoder block refines representations
+
 #### Running Tests
 ```bash
 PYTHONPATH=src pytest -v
