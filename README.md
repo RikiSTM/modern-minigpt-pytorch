@@ -19,10 +19,29 @@ Prepares raw token IDs into PyTorch `(B, T)` batches for causal language modelin
 - **Sliding Window (`TextDataset`):** Yields shifted `(x, y)` pairs of length `block_size`, where target `y` is offset by `+1` token. Raises a `ValueError` if input length is not greater than `block_size`.
 - **Batching (`create_dataloaders`):** Wraps datasets in PyTorch `DataLoader` (`shuffle=True` for training, `shuffle=False` for validation).
 
+## Architecture Progress
+
+### 1. Sequential Data Pipeline (`src/dataset.py`)
+* **Mechanism:** Uses a sliding-window approach over tokenized sequences to generate `(x, y)` pairs, where target `y` is shifted right by one token for next-token prediction.
+* **Batching:** Outputs 2D integer tensors of shape `(B, T)` (`Batch Size`, `Sequence Length`).
+
+### 2. Token & Positional Embedding (`src/model.py` — `GPTEmbedding`)
+* **Token Lookup:** Maps each discrete token ID in `(B, T)` to a dense vector of size `C` (`d_model`), expanding the tensor shape to `(B, T, C)`.
+* **Positional Encoding:** Generates sequence indices `0..T-1` on the active input device (`idx.device`), maps them to learned positional vectors `(T, C)`, and fuses them via element-wise addition with broadcasting.
+* **Boundary Guard:** Enforces a strict `seq_len <= block_size` check, raising a `ValueError` on context-window overflow.
+
+### 3. Verification
+* Verified via `pytest` (`uv run python -m pytest -v`) covering sliding-window alignment, `(B, T, C)` output tensor shapes, `float32` dtype integrity, and `block_size` overflow guards.
+
 #### Running Tests
 ```bash
 PYTHONPATH=src pytest -v
 
+
+#### Running Tests
+```bash
+uv run python pytest -v
+```
 
 ## Quick Setup
 ```bash
