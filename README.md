@@ -33,6 +33,27 @@ Prepares raw token IDs into PyTorch `(B, T)` batches for causal language modelin
 ### 3. Verification
 * Verified via `pytest` (`uv run python -m pytest -v`) covering sliding-window alignment, `(B, T, C)` output tensor shapes, `float32` dtype integrity, and `block_size` overflow guards.
 
+
+## Model Architecture (`src/model.py`)
+
+`MiniGPT` is a modular, decoder-only Transformer implemented from scratch in PyTorch using modern LLM conventions (Pre-Norm residual blocks and bias-free linear projections).
+
+### Core Components
+- **`GPTEmbedding`**: Combines token embeddings and learned positional embeddings into `(B, T, d_model)`.
+- **`CausalSelfAttention`**: Multi-head scaled dot-product attention with independent `Q`, `K`, `V`, and `O` projections (`bias=False`) and a registered lower-triangular `causal_mask` buffer to prevent future-token leakage.
+- **`FeedForward`**: Position-wise MLP with a `4x` hidden expansion factor and `GELU` activation.
+- **`TransformerBlock`**: Pre-Norm decoder block (`LayerNorm -> Attention -> Residual`, followed by `LayerNorm -> FFN -> Residual`).
+- **`MiniGPT`**: Stacks `n_layers` Transformer blocks, applies a final `LayerNorm`, and projects hidden states to vocabulary logits via `lm_head`.
+
+### Forward Pass Tensor Flow
+| Stage | Operation | Output Shape |
+| :--- | :--- | :--- |
+| Input | Token IDs | `(B, T)` |
+| Embedding | `GPTEmbedding` | `(B, T, C)` |
+| Decoder Stack | `n_layers × TransformerBlock` | `(B, T, C)` |
+| Output Head | `ln_f` → `lm_head` | `(B, T, vocab_size)` |
+
+
 #### Running Tests
 ```bash
 PYTHONPATH=src pytest -v
