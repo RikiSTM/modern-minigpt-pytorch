@@ -9,10 +9,11 @@ def build_dataset(text: str, train_ratio: float = 0.9):
     """Build character-level vocabulary and split encoded tensor into train/val."""
     chars = sorted(set(text))
     stoi = {ch: i for i, ch in enumerate(chars)}
+    itos = {i: ch for i, ch in enumerate(chars)}  # Change 1: index-to-string map
     data = torch.tensor([stoi[ch] for ch in text], dtype=torch.long)
 
     split_idx = int(len(data) * train_ratio)
-    return data[:split_idx], data[split_idx:], len(chars)
+    return data[:split_idx], data[split_idx:], len(chars), stoi, itos
 
 
 def get_batch(data: torch.Tensor, block_size: int, batch_size: int, device: str):
@@ -51,7 +52,7 @@ def evaluate(
 
 
 def train() -> None:
-    """Run an end-to-end mini training and evaluation loop for MiniGPT."""
+    """Run an end-to-end mini training, evaluation, and text generation check."""
     torch.manual_seed(42)
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -61,7 +62,8 @@ def train() -> None:
         "Each decoder block refines representations with residual connections.\n"
     ) * 60
 
-    train_data, val_data, vocab_size = build_dataset(sample_text)
+    # Change 2: unpack stoi and itos alongside train/val splits
+    train_data, val_data, vocab_size, stoi, itos = build_dataset(sample_text)
     block_size = 32
     batch_size = 16
 
@@ -89,6 +91,12 @@ def train() -> None:
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
+
+    # Change 3: test autoregressive text generation from a short prompt
+    prompt = torch.tensor([[stoi[c] for c in "Trans"]], dtype=torch.long, device=device)
+    out_ids = model.generate(prompt, max_new_tokens=80)[0].tolist()
+    print("\n--- Generated Text ---")
+    print("".join(itos[i] for i in out_ids))
 
 
 if __name__ == "__main__":
