@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 
 class GPTEmbedding(nn.Module):
@@ -209,3 +210,23 @@ class MiniGPT(nn.Module):
         logits = self.lm_head(x)
 
         return logits
+    
+    @torch.no_grad()
+    def generate(self, idx: torch.Tensor, max_new_tokens: int) -> torch.Tensor:
+        """Autoregressively generate new token IDs given a conditioning prompt."""
+        self.eval()
+        for _ in range(max_new_tokens):
+            # Crop context to the last block_size tokens to fit positional embeddings
+            idx_cond = idx[:, -self.block_size :]
+
+            # Forward pass and take logits from the last time step: (B, vocab_size)
+            logits = self(idx_cond)[:, -1, :]
+
+            # Convert logits to probabilities and sample the next token
+            probs = F.softmax(logits, dim=-1)
+            idx_next = torch.multinomial(probs, num_samples=1)
+
+            # Append sampled token to the running sequence: (B, T + 1)
+            idx = torch.cat((idx, idx_next), dim=1)
+
+        return idx
