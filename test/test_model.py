@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from src.model import GPTEmbedding
+from src.model import GPTEmbedding, MiniGPT
 
 
 def test_gpt_embedding_output_shape() -> None:
@@ -68,3 +68,31 @@ def test_gpt_embedding_exceeds_block_size() -> None:
     # Confirm the boundary guard catches the oversized sequence before lookup
     with pytest.raises(ValueError):
         embedding_layer(idx)
+        
+def test_minigpt_output_shape() -> None:
+    """Verify MiniGPT outputs logits with shape (B, T, vocab_size)."""
+    torch.manual_seed(42)
+    model = MiniGPT(vocab_size=100, d_model=16, n_heads=4, n_layers=2, block_size=8)
+    idx = torch.randint(0, 100, (2, 5))
+
+    logits = model(idx)
+    assert logits.shape == (2, 5, 100)
+    
+def test_causal_mask_prevents_future_leakage() -> None:
+    """Verify changing a future token does not alter earlier token logits."""
+    torch.manual_seed(42)
+    model = MiniGPT(vocab_size=100, d_model=16, n_heads=4, n_layers=2, block_size=8)
+    model.eval()
+
+    # Identical prefix [1, 2, 3], different future token (4 vs 99)
+    x_a = torch.tensor([[1, 2, 3, 4]])
+    x_b = torch.tensor([[1, 2, 3, 99]])
+
+    with torch.no_grad():
+        logits_a = model(x_a)
+        logits_b = model(x_b)
+
+    # Positions 0, 1, 2 must be identical (zero leakage from position 3)
+    assert torch.allclose(logits_a[:, :3, :], logits_b[:, :3, :], atol=1e-6)
+    # Position 3 itself must differ because its input token changed
+    assert not torch.allclose(logits_a[:, 3, :], logits_b[:, 3, :], atol=1e-6)
