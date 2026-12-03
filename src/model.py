@@ -149,3 +149,60 @@ class TransformerBlock(nn.Module):
         x = x + self.attn(self.ln1(x))
         x = x + self.ffn(self.ln2(x))
         return x
+class MiniGPT(nn.Module):
+    """Decoder-Only Transformer language model assembled from modular blocks."""
+
+    def __init__(
+        self,
+        vocab_size: int,
+        d_model: int,
+        n_heads: int,
+        n_layers: int,
+        block_size: int,
+    ) -> None:
+        super().__init__()
+        self.block_size = block_size
+
+        # 1. Token + Positional Embeddings
+        self.embedding = GPTEmbedding(
+            vocab_size=vocab_size, d_model=d_model, block_size=block_size
+        )
+
+        # 2. Stack of N Pre-Norm Transformer Blocks
+        self.blocks = nn.ModuleList(
+            [
+                TransformerBlock(
+                    d_model=d_model, n_heads=n_heads, block_size=block_size
+                )
+                for _ in range(n_layers)
+            ]
+        )
+
+        # 3. Final LayerNorm before projecting to vocabulary space
+        self.ln_f = nn.LayerNorm(d_model)
+
+        # 4. Output head projecting hidden states (d_model) to token scores (vocab_size)
+        self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+
+    def forward(self, idx: torch.Tensor) -> torch.Tensor:
+        """
+        Run a forward pass to produce next-token logits.
+
+        Args:
+            idx: Integer token IDs of shape (B, T).
+
+        Returns:
+            Raw unnormalized logits of shape (B, T, vocab_size).
+        """
+        # Shape: (B, T) -> (B, T, C)
+        x = self.embedding(idx)
+
+        # Pass sequentially through all Transformer layers: (B, T, C) -> (B, T, C)
+        for block in self.blocks:
+            x = block(x)
+
+        # Final normalization and projection to vocab logits: (B, T, C) -> (B, T, vocab_size)
+        x = self.ln_f(x)
+        logits = self.lm_head(x)
+
+        return logits
