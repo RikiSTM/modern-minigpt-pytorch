@@ -8,3 +8,6 @@
 # python files
 *.pyc
 *.python-version
+
+# Saved model weights
+checkpoints/
