@@ -56,7 +56,14 @@ def evaluate(
 def train() -> None:
     """Run training, validation evaluation, and save the trained model checkpoint."""
     torch.manual_seed(42)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    # Automatically select the best available hardware accelerator:
+    # CUDA for NVIDIA GPUs, MPS (Metal Performance Shaders) for Apple Silicon Macs, or fallback to CPU.
+    if torch.cuda.is_available():
+        device = "cuda"
+    elif torch.backends.mps.is_available():
+        device = "mps"
+    else:
+        device = "cpu"
 
     # Tiny corpus repeated so character patterns are learnable in seconds
     sample_text = (
