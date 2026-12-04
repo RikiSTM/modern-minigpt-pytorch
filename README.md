@@ -65,6 +65,16 @@ Verified end-to-end convergence on a character-level sanity corpus (`d_model=64`
 | 100 | 0.2048 | 1.23 |
 | 200 | 0.1089 | 1.12 |
 
+
+# Checkpointing & Standalone Inference (`src/generate.py`)
+
+Training and text generation are decoupled so you can iterate on prompts without retraining the model:
+
+1. **Train and save checkpoint:**
+   ```bash
+   uv run python -m src.train
+
+
 **Sample Inference (`prompt="Trans"`, `max_new_tokens=80`):**
 ```text
 Transformers process tensellf-atelention. econ. decoder block refines representations
@@ -83,3 +93,4 @@ uv run python pytest -v
 ```bash
 uv sync
 ```
+
