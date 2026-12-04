@@ -7,6 +7,18 @@ import torch.nn.functional as F
 from src.model import MiniGPT
 
 
+def load_text(data_path: Path) -> str:
+    """Read a raw UTF-8 text dataset from disk and fail fast if missing."""
+    # Guard against typos or missing dataset files before starting training
+    if not data_path.exists():
+        raise FileNotFoundError(
+            f"Dataset not found at '{data_path}'. Place your text file inside 'data/'."
+        )
+
+    # Explicitly use UTF-8 encoding to safely handle special punctuation across macOS and Windows
+    return data_path.read_text(encoding="utf-8")
+
+
 def build_dataset(text: str, train_ratio: float = 0.9):
     """Build character-level vocabulary and split encoded tensor into train/val."""
     chars = sorted(set(text))
@@ -65,34 +77,36 @@ def train() -> None:
     else:
         device = "cpu"
 
-    # Tiny corpus repeated so character patterns are learnable in seconds
-    sample_text = (
-        "Transformers process tokens in parallel using causal self-attention. "
-        "Each decoder block refines representations with residual connections.\n"
-    ) * 60
+    # Load external TinyStories dataset instead of the old hardcoded sanity-check string
+    # Update the filename below to match your exact 2MB file inside data/
+    data_path = Path("data/tinystories_2mb.txt")
+    text = load_text(data_path)
 
-    train_data, val_data, vocab_size, stoi, itos = build_dataset(sample_text)
+    train_data, val_data, vocab_size, stoi, itos = build_dataset(text)
     block_size = 32
     batch_size = 16
+    max_steps = 1000
+    eval_interval = 200
 
     # Centralize architecture config so inference can reconstruct MiniGPT cleanly
     config = {
         "vocab_size": vocab_size,
-        "d_model": 64,
+        "d_model": 128,
         "n_heads": 4,
-        "n_layers": 2,
+        "n_layers": 4,
         "block_size": block_size,
     }
     model = MiniGPT(**config).to(device)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=3e-3)
 
-    for step in range(201):
-        if step % 50 == 0:
+# 3. Update the training loop to use max_steps and eval_interval
+    for step in range(max_steps + 1):
+        if step % eval_interval == 0:
             val_loss, ppl = evaluate(
                 model, val_data, block_size, batch_size, eval_iters=10, device=device
             )
-            print(f"Step {step:3d} | Val Loss: {val_loss:.4f} | Perplexity: {ppl:.2f}")
+            print(f"Step {step:4d} | Val Loss: {val_loss:.4f} | Perplexity: {ppl:.2f}")
 
         x, y = get_batch(train_data, block_size, batch_size, device)
         logits = model(x)
