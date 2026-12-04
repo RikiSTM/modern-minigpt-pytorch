@@ -1,4 +1,6 @@
 import math
+from pathlib import Path
+
 import torch
 import torch.nn.functional as F
 
@@ -9,7 +11,7 @@ def build_dataset(text: str, train_ratio: float = 0.9):
     """Build character-level vocabulary and split encoded tensor into train/val."""
     chars = sorted(set(text))
     stoi = {ch: i for i, ch in enumerate(chars)}
-    itos = {i: ch for i, ch in enumerate(chars)}  # Change 1: index-to-string map
+    itos = {i: ch for i, ch in enumerate(chars)}
     data = torch.tensor([stoi[ch] for ch in text], dtype=torch.long)
 
     split_idx = int(len(data) * train_ratio)
@@ -52,7 +54,7 @@ def evaluate(
 
 
 def train() -> None:
-    """Run an end-to-end mini training, evaluation, and text generation check."""
+    """Run training, validation evaluation, and save the trained model checkpoint."""
     torch.manual_seed(42)
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -62,18 +64,19 @@ def train() -> None:
         "Each decoder block refines representations with residual connections.\n"
     ) * 60
 
-    # Change 2: unpack stoi and itos alongside train/val splits
     train_data, val_data, vocab_size, stoi, itos = build_dataset(sample_text)
     block_size = 32
     batch_size = 16
 
-    model = MiniGPT(
-        vocab_size=vocab_size,
-        d_model=64,
-        n_heads=4,
-        n_layers=2,
-        block_size=block_size,
-    ).to(device)
+    # Centralize architecture config so inference can reconstruct MiniGPT cleanly
+    config = {
+        "vocab_size": vocab_size,
+        "d_model": 64,
+        "n_heads": 4,
+        "n_layers": 2,
+        "block_size": block_size,
+    }
+    model = MiniGPT(**config).to(device)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=3e-3)
 
@@ -92,11 +95,19 @@ def train() -> None:
         loss.backward()
         optimizer.step()
 
-    # Change 3: test autoregressive text generation from a short prompt
-    prompt = torch.tensor([[stoi[c] for c in "Trans"]], dtype=torch.long, device=device)
-    out_ids = model.generate(prompt, max_new_tokens=80)[0].tolist()
-    print("\n--- Generated Text ---")
-    print("".join(itos[i] for i in out_ids))
+    # Save weights, config, and vocabulary maps for standalone inference
+    checkpoint_path = Path("checkpoints/minigpt.pt")
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(
+        {
+            "model_state_dict": model.state_dict(),
+            "config": config,
+            "stoi": stoi,
+            "itos": itos,
+        },
+        checkpoint_path,
+    )
+    print(f"\nCheckpoint saved to {checkpoint_path}")
 
 
 if __name__ == "__main__":
