@@ -33,7 +33,7 @@ stoi: dict[str, int] = ckpt["stoi"]
 itos: dict[int, str] = ckpt["itos"]
 
 # Example inputs (we will replace these hardcoded values with CLI arguments in Part 3)
-prompt = "Trans"
+prompt = "Once  "
 max_new_tokens = 80
 
 # 2. Guard against out-of-vocabulary characters before encoding to prevent cryptic KeyError crashes
