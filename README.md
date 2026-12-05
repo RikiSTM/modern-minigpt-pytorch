@@ -65,24 +65,40 @@ Verified end-to-end convergence on a character-level sanity corpus (`d_model=64`
 | 100 | 0.2048 | 1.23 |
 | 200 | 0.1089 | 1.12 |
 
+## Empirical Evaluation & Representation Learning
 
-# Checkpointing & Standalone Inference (`src/generate.py`)
+Instead of treating training as a black box, I trained this MiniGPT incrementally on a **2 MB subset of TinyStories** (`~87` unique characters) using Apple Silicon **MPS**. Watching the generated text evolve across runs turned abstract Transformer theory into something concrete and observable.
 
-Training and text generation are decoupled so you can iterate on prompts without retraining the model:
+| Config | Steps & Data Seen | Val Loss / PPL | Sample Output (Prompt: `"Once "`) | What the Model Learned |
+| :--- | :--- | :---: | :--- | :--- |
+| `2L, d=64, 4H` | 200 steps (`~0.05` epoch) | `2.09` / `8.10` | `"Once in nagly ay grak tim..."` | Spacing, cadence, and capitalization after periods. |
+| `2L, d=64, 4H` | 1,000 steps (`~2.0` epochs) | `1.53` / `4.61` | `"Once must a pup not a bird..."` | Real English words, though grammar still breaks. |
+| `4L, d=128, 4H` | 1,000 steps (`~2.0` epochs) | *(insert log)* | `"Once upon a time, there... He were with having and mummy..."` | Story openings, pronouns, and multi-word syntax. |
 
-1. **Train and save checkpoint:**
-   ```bash
-   uv run python -m src.train
+*(At Step 0, Val Loss started at `4.47` and Perplexity at `87.42`—exactly matching uniform random guessing across the ~87-character vocabulary.)*
+
+### From Babbling to Words: The Data Coverage Trap
+At 200 steps, the gibberish output looked like a broken model, yet it was simply under-trained. With `batch_size=16` and `block_size=32`, the model had only seen ~102K characters—barely **5% of the 2 MB dataset**. Scaling the window to `64 × 64` for 1,000 steps (~2 full epochs) gave it enough exposure to lock onto real vocabulary like `pup`, `bird`, and `dog`.
+
+### Why Capacity Matters: Vector Space & Latent Space
+Even after reading the dataset twice, the 2-layer `d_model=64` model hit a classic **high-bias (underfitting)** ceiling—producing mangled spellings like `"woith"` and `"qainy"`. Its vector space was too narrow, forcing spelling and grammar features to collide (*feature superposition*). 
+
+Widening the embedding to `d_model=128` (split across 4 attention heads of `head_dim=32`) and doubling the depth to 4 layers unlocked a clear hierarchy in **latent space**: lower layers focused on assembling characters into clean words, while upper layers had room to compose full story phrases like `"Once upon a time, there..."`.
+
+### Staying General & Choosing the Right Tokenizer
+On a compact 2 MB corpus, scaling too far carries the opposite risk—**overfitting (high variance)**, where `Train Loss` drops near zero while `Val Loss` climbs as the model memorizes passages verbatim. Keeping a close eye on the train–validation gap ensures the model learns grammar rather than copy-pasting.
+
+That same scale constraint drove the choice of a **character-level tokenizer**. With `~87` characters at `d_model=128`, the embedding table costs only `~11K` parameters, keeping almost the entire parameter budget inside the Transformer blocks. A standard 50K BPE vocabulary would spend `6.4M` parameters on embeddings alone—overwhelming the model and causing instant overfitting on 2 MB of text.
 
 
-**Sample Inference (`prompt="Trans"`, `max_new_tokens=80`):**
-```text
-Transformers process tensellf-atelention. econ. decoder block refines representations
+## Quick Setup
+```bash
+uv sync
+```
 
 #### Running Tests
 ```bash
 PYTHONPATH=src pytest -v
-
 
 #### Running Tests
 ```bash
@@ -93,4 +109,19 @@ uv run python pytest -v
 ```bash
 uv sync
 ```
+
+# Flow for training and inference 
+
+Training and text generation are decoupled so you can iterate on prompts without retraining the model:
+
+1. **Train and save checkpoint:**
+   ```bash
+   uv run python -m src.train
+
+1. **Generate text:**
+   Update prompt variable on generate script first, on default it use "Once " , a starting word for stories.
+
+   ```bash
+   uv run python -m src.generate
+
 
