@@ -64,31 +64,31 @@
 
 <div class="container">
     <span class="badge">TRANSFORMERS / PYTORCH / LLM INTERNALS</span>
-    <h1>🧠 Modern Mini-GPT from Scratch</h1>
-    <p><em>Mastering decoder-only Transformer mechanics, tensor shapes, and autoregressive generation without high-level model wrappers.</em></p>
+    <h1>🧠 Modern Mini-GPT in PyTorch</h1>
+    <p><em>A clean, decoder-only Transformer built from scratch in PyTorch—no high-level wrappers, just pure tensor operations.</em></p>
 
-    <h2>🎯 The "Why"</h2>
-    <p>Relying solely on high-level LLM APIs hides the tensor mechanics behind context-window limits, attention bottlenecks, and generation behavior. This project builds a modern GPT architecture from raw PyTorch primitives to establish deep mechanical intuition for debugging and evaluating production LLM systems.</p>
+    <h2>🎯 Overview</h2>
+    <p>High-level libraries make it easy to run LLMs, but they hide how attention, masking, and token generation actually work under the hood. I built this lightweight GPT model directly in PyTorch to have full visibility and control over every layer, tensor shape, and sampling step.</p>
 
-    <h2>🛠️ Modern Transformer Architecture</h2>
+    <h2>🛠️ What's Implemented</h2>
     <div class="card">
         <ul>
-            <li><strong>Pre-Norm Decoder Blocks:</strong> Applied <code>LayerNorm</code> before attention and feed-forward sub-layers with residual connections and <span class="highlight">GELU</span> activations for stable gradient flow.</li>
-            <li><strong>Causal Multi-Head Self-Attention:</strong> Implemented separate <code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code>, and <code>o_proj</code> linear layers, reshaping 3D tensors <code>(B, T, C)</code> into 4D multi-head tensors <code>(B, H, T, d_head)</code>.</li>
-            <li><strong>End-to-End Local Execution:</strong> Built a custom character-level tokenizer and decoupled training/inference scripts with serialized checkpoints running locally on <span class="highlight">Apple Silicon (MPS)</span>.</li>
+            <li><strong>Pre-Norm Transformer Blocks:</strong> Applies <code>LayerNorm</code> before attention and feed-forward layers, paired with residual connections and <span class="highlight">GELU</span> activations for smoother gradient flow.</li>
+            <li><strong>Causal Multi-Head Self-Attention:</strong> Uses separate <code>q_proj</code>, <code>k_proj</code>, `v_proj`, and <code>o_proj</code> linear layers. Splits 3D tensors <code>(B, T, C)</code> across multiple heads <code>(B, H, T, d_head)</code>, scales scores by <code>1 / sqrt(head_dim)</code>, and masks future tokens with <code>-inf</code>.</li>
+            <li><strong>Custom Tokenizer & Local MPS Execution:</strong> Includes a lightweight character-level tokenizer and separate training/inference scripts tuned to run locally on <span class="highlight">Apple Silicon (MPS)</span>.</li>
         </ul>
     </div>
 
-    <h2>💡 Key Architectural & Engineering Insights</h2>
+    <h2>⚙️ Under the Hood</h2>
     <div class="card">
-        <h3>1. Head-Level Scaling (&radic;d_head) Prevents Softmax Saturation</h3>
-        <p>After splitting <code>d_model</code> across attention heads, each head computes dot products over <code>head_dim</code> elements. Scaling raw scores by <code>1 / sqrt(head_dim)</code> (rather than <code>d_model</code>) keeps variance controlled so <code>softmax</code> produces calibrated probabilities instead of vanishing gradients.</p>
+        <h3>1. Clean Separation of Training & Inference</h3>
+        <p><code>model.py</code> defines the Transformer architecture, while <code>train.py</code> handles the training loop, gradient clipping, and validation loss/perplexity tracking. Inference loads saved <code>.pt</code> checkpoints cleanly without any training overhead.</p>
         
-        <h3>2. Causal Masking with <code>-inf</code> Enforces Autoregressive Integrity</h3>
-        <p>Using a lower-triangular buffer sliced dynamically to sequence length <code>[:T, :T]</code>, future positions are overwritten with <code>float("-inf")</code> prior to softmax—mathematically zeroing out future-token leakage during parallel training.</p>
+        <h3>2. Dynamic Causal Masking</h3>
+        <p>A lower-triangular mask is registered once as a buffer and sliced to the active sequence length <code>[:T, :T]</code> on each forward pass—blocking future tokens without recreating tensors every step.</p>
         
-        <h3>3. Decoupled Checkpoints & Perplexity-Based Evaluation</h3>
-        <p>Separating training loops from standalone inference checkpoints prevents state leakage and enables repeatable evaluation using cross-entropy loss, perplexity tracking, and temperature-controlled autoregressive sampling.</p>
+        <h3>3. Autoregressive Text Generation</h3>
+        <p>Supports context-window cropping (<code>block_size</code>), temperature scaling, and multinomial sampling to control output randomness during generation.</p>
     </div>
 
     <h2>🔗 Links</h2>
