@@ -102,3 +102,6 @@ Before scaling to TinyStories, end-to-end optimization was verified on a small c
 | 50 | 0.8414 | 2.32 |
 | 100 | 0.2048 | 1.23 |
 | 200 | 0.1089 | 1.12 |
+
+## Dataset & License
+Dataset: Trained on a 2 MB subset of [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories) (Eldan & Li, 2023, Microsoft Research), used under the `CDLA-Sharing-1.0` open data license.
